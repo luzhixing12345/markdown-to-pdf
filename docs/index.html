@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="在浏览器中将 Markdown 转换为简洁美观的 GitHub 风格 PDF，支持本地文件上传、实时预览和下载。"
+    />
+    <meta name="color-scheme" content="light" />
+    <title>Markdown → PDF</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2318181b'/%3E%3Ctext x='7' y='28' fill='white' font-family='sans-serif' font-weight='bold' font-size='23'%3EM%3C/text%3E%3C/svg%3E"
+    />
+    <script type="module" crossorigin src="./assets/index--B5QXSVb.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-pXRkard-.css">
+  </head>
+  <body>
+    <main>
+      <div class="workspace">
+        <aside class="controls">
+          <button
+            id="toggle-controls"
+            class="secondary-button"
+            aria-expanded="false"
+            aria-controls="control-content"
+          >
+            文档操作
+          </button>
+          <div id="control-content">
+            <section class="card upload-card">
+              <h2>导入文档</h2>
+              <input
+                type="file"
+                id="file-input"
+                accept=".md,.markdown,.mdown,text/markdown,text/plain"
+                hidden
+              /><button id="drop-zone" class="drop-zone">
+                <svg
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  aria-hidden="true"
+                >
+                  <path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5" /></svg
+                ><strong>点击选择，或拖入文件</strong
+                ><span>.md / .markdown / .mdown</span>
+              </button>
+            </section>
+            <button id="download" class="primary-button">
+              <span>下载 PDF</span
+              ><svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" />
+              </svg>
+            </button>
+          </div>
+        </aside>
+        <section class="document-panel" aria-label="文档工作区">
+          <div class="document-toolbar">
+            <div class="tabs" role="tablist" aria-label="文档视图">
+              <button
+                id="source-tab"
+                role="tab"
+                aria-selected="true"
+                aria-controls="source-panel"
+                tabindex="0"
+              >
+                Markdown
+              </button>
+              <button
+                id="preview-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="preview-panel"
+                tabindex="-1"
+              >
+                预览
+              </button>
+            </div>
+            <button
+              id="open-settings"
+              class="icon-button"
+              aria-label="导出设置"
+              title="导出设置"
+              aria-haspopup="dialog"
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="m9.5 3-.5 2-2 1-2-.6-2.5 4.2L4 11v2l-1.5 1.4L5 18.6l2-.6 2 1 .5 2h5l.5-2 2-1 2 .6 2.5-4.2L20 13v-2l1.5-1.4L19 5.4l-2 .6-2-1-.5-2z"
+                />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+          <div
+            id="preview-panel"
+            role="tabpanel"
+            aria-labelledby="preview-tab"
+            hidden
+          >
+            <div class="paper">
+              <article id="preview" class="markdown-body"></article>
+            </div>
+          </div>
+          <div id="source-panel" role="tabpanel" aria-labelledby="source-tab">
+            <label class="sr-only" for="editor">Markdown 源码</label
+            ><textarea
+              id="editor"
+              spellcheck="false"
+              placeholder="# 从这里开始写作…"
+            ></textarea>
+          </div>
+        </section>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </main>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <div class="settings-header">
+        <h2 id="settings-title">导出设置</h2>
+        <button
+          id="close-settings"
+          class="icon-button"
+          aria-label="关闭设置"
+          autofocus
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <div class="settings">
+        <label for="paper">纸张尺寸</label
+        ><select id="paper">
+          <option value="a4">A4 · 210 × 297 mm</option>
+          <option value="letter">Letter · 8.5 × 11 in</option>
+        </select>
+        <div class="settings-row">
+          <div>
+            <label for="font-size">正文字号</label
+            ><select id="font-size">
+              <option value="13">紧凑 · 13 px</option>
+              <option value="15" selected>标准 · 15 px</option>
+              <option value="17">舒适 · 17 px</option>
+            </select>
+          </div>
+          <div>
+            <label for="margin">页边距</label
+            ><select id="margin">
+              <option value="12">窄 · 12 mm</option>
+              <option value="18" selected>标准 · 18 mm</option>
+              <option value="24">宽 · 24 mm</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <p class="preference-note">
+        调整即时生效。设为偏好后，下次打开自动使用。
+      </p>
+      <p id="preference-status" role="status" aria-live="polite"></p>
+      <div class="settings-actions">
+        <button id="save-preferences" class="secondary-button">设为偏好</button
+        ><button id="done-settings" class="primary-button">完成</button>
+      </div>
+    </dialog>
+  </body>
+</html>

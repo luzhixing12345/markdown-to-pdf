@@ -1,35 +1,54 @@
-# pdf4md
+# Markdown → PDF
 
-pdf4md 是一个 Markdown 转 pdf 的工具, 您可在线浏览转换结果
+一个轻量的纯静态网页：上传 Markdown、编辑预览，下载 GitHub 风格的 PDF。文件在浏览器内处理，无后端、无需账号。
 
-## 安装
+## 本地运行
 
-```bash
-pip install pdf4md
+需要 Node.js 22.12+（或 24 LTS）。
+
+```sh
+npm ci
+npm run dev
 ```
+
+## 构建与部署
+
+```sh
+npm run build
+npm run preview
+```
+
+将 `docs/` 中的文件部署到任意静态托管服务（Nginx、GitHub Pages、Cloudflare Pages 等）；GitHub Pages 也可直接选择仓库的 `docs/` 目录作为发布源。已配置相对资源路径，可部署到子目录。需要通过 HTTP(S) 访问，而非双击打开 HTML。依赖打包在产物中，运行时无需 CDN。
 
 ## 使用
 
-```bash
-## 简单使用, 导出 pdf
-pdf4md README.md
+1. 点击或拖拽上传 `.md`、`.markdown`、`.mdown` 文件（UTF-8，不设上传大小限制），也可以在 Markdown 标签中直接编辑。
+2. 点击右上角齿轮调整 A4 / Letter 纸张、字号和页边距；点击「设为偏好」保存到当前浏览器，下次打开自动应用。下载时自动使用上传文件的名称；默认文档导出为 `document.pdf`。
+3. 点击「下载 PDF」直接下载。
 
-## 命名 pdf
-pdf4md README.md -o readme.pdf
+支持 GFM 表格、任务列表、引用、代码语法高亮与中文。输入 HTML 经过 DOMPurify 清洗，不执行脚本。页面不持久保存内容，刷新前请保留原始文件。
 
-## 多个 markdown 合并导出 pdf
-pdf4md 1.md 2.md 3.md 4.md
+### 导出说明
 
-## 使用其他 pdf 预设风格, 支持 Typora 主题
-pdf4md README.md -s theme1.css
+- **下载 PDF**：使用 html2pdf.js 在本地生成，适合普通篇幅文档。正文以图片形式嵌入，无法选择 / 搜索文字，文件体积相对较大。
+
+为避免浏览器画布上限造成空白 PDF，过长文档会提示拆分后下载。超长代码块可能跨页；页面预览为连续文档，实际分页以导出结果为准。
+
+### 图片与 Markdown 范围
+
+远程图片仅支持允许跨域访问的 HTTPS 地址，也支持 PNG/JPEG/GIF/WebP 的 base64 内嵌图片。远程图片会向原站发起请求；相对路径图片无法随单个 Markdown 文件读取，会显示占位提示。加载失败的图片同样显示提示。暂不渲染 Mermaid 和 LaTeX，按普通 Markdown 内容呈现。
+
+## 验证
+
+```sh
+npx playwright install chromium
+npm test
 ```
 
-## 文档
+测试覆盖上传、编辑、错误输入、安全过滤、实际 PDF 下载和移动端。
 
-在线文档: [pdf4md document](https://luzhixing12345.github.io/pdf4md/)
+## 技术栈
 
-所有支持的 pdf 风格
+Vite、Marked、DOMPurify、highlight.js、github-markdown-css、html2pdf.js。构建后仅包含 HTML / CSS / JavaScript 静态资源。
 
-## 参考
-
-- [MarkdownParser](https://github.com/luzhixing12345/MarkdownParser)
+MIT License。
