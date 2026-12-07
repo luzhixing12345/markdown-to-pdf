@@ -1,6 +1,6 @@
 # Markdown → PDF
 
-一个轻量的纯静态网页：上传 Markdown、编辑预览，下载 GitHub 风格的 PDF。文件在浏览器内处理，无后端、无需账号。
+https://luzhixing12345.github.io/markdown-to-pdf/
 
 ## 本地运行
 
