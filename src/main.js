@@ -54,6 +54,9 @@ let rendering;
 let fileSequence = 0;
 let busy = false;
 let documentName = "document";
+let renderVersion = 0;
+let diagramId = 0;
+let diagramQueue = Promise.resolve();
 
 function status(message = "", error = false) {
   $("status").textContent = message;
@@ -61,6 +64,7 @@ function status(message = "", error = false) {
 }
 
 function render() {
+  const version = ++renderVersion;
   const html = marked.parse(editor.value, { gfm: true, breaks: false });
   preview.innerHTML = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
@@ -77,6 +81,15 @@ function render() {
     ],
     FORBID_ATTR: ["style", "srcset", "id", "name"],
   });
+  const diagrams = [...preview.querySelectorAll("pre > code")]
+    .filter((block) => block.classList.contains("language-mermaid"))
+    .map((block) => {
+      const container = document.createElement("div");
+      container.className = "mermaid-diagram";
+      const source = block.textContent;
+      block.parentElement.replaceWith(container);
+      return { container, source };
+    });
   preview
     .querySelectorAll("pre code")
     .forEach((block) => hljs.highlightElement(block));
@@ -112,6 +125,45 @@ function render() {
   if (!hasContent)
     preview.innerHTML =
       '<p style="color:#656d76">上传 Markdown 文件，或在 Markdown 标签中开始写作。</p>';
+  if (!diagrams.length) return Promise.resolve();
+  const task = diagramQueue.then(async () => {
+    let mermaid;
+    try {
+      ({ default: mermaid } = await import("mermaid"));
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: "default",
+        flowchart: { htmlLabels: false },
+      });
+    } catch {
+      // Preserve the diagram source if its renderer is unavailable.
+    }
+    for (const { container, source } of diagrams) {
+      if (version !== renderVersion) break;
+      try {
+        if (!mermaid) throw new Error("renderer unavailable");
+        const { svg } = await mermaid.render(`mermaid-${++diagramId}`, source);
+        if (version !== renderVersion) break;
+        const img = document.createElement("img");
+        img.alt = "Mermaid 图表";
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        container.append(img);
+      } catch {
+        if (version !== renderVersion) break;
+        const message = document.createElement("p");
+        message.className = "mermaid-error";
+        message.textContent = mermaid
+          ? "Mermaid 图表语法有误，请检查代码块。"
+          : "Mermaid 图表暂时无法渲染，请稍后重试。";
+        const code = document.createElement("pre");
+        code.textContent = source;
+        container.append(message, code);
+      }
+    }
+  });
+  diagramQueue = task.catch(() => {});
+  return diagramQueue;
 }
 
 function setDocument(text, name) {
@@ -289,11 +341,11 @@ function lock(value) {
 $("download").onclick = async () => {
   if (busy || !editor.value.trim()) return;
   clearTimeout(rendering);
-  render();
   lock(true);
   let host;
   try {
     status("正在排版并生成 PDF，请稍候…");
+    await render();
     await waitForImages(preview);
     const { paper, margin, font, width } = settings();
     host = document.createElement("div");

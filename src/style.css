@@ -315,6 +315,21 @@ main {
   max-height: 220mm;
   object-fit: contain;
 }
+.markdown-body .mermaid-diagram {
+  margin: 16px 0;
+  text-align: center;
+  break-inside: avoid;
+}
+.markdown-body .mermaid-diagram img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.markdown-body .mermaid-error {
+  color: #b42318;
+}
 .markdown-body a {
   word-break: break-word;
 }

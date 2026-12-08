@@ -26,7 +26,16 @@ npm run preview
 2. 点击右上角齿轮调整 A4 / Letter 纸张、字号和页边距；点击「设为偏好」保存到当前浏览器，下次打开自动应用。下载时自动使用上传文件的名称；默认文档导出为 `document.pdf`。
 3. 点击「下载 PDF」直接下载。
 
-支持 GFM 表格、任务列表、引用、代码语法高亮与中文。输入 HTML 经过 DOMPurify 清洗，不执行脚本。页面不持久保存内容，刷新前请保留原始文件。
+支持 GFM 表格、任务列表、引用、代码语法高亮、Mermaid 图表与中文。用 `mermaid` 语言标记的代码块会在预览和 PDF 中绘制为图表，例如：
+
+````markdown
+```mermaid
+flowchart LR
+  A[Markdown] --> B[PDF]
+```
+````
+
+图表语法有误时会显示原始代码和提示。输入 HTML 经过 DOMPurify 清洗，Mermaid 使用严格安全模式。页面不持久保存内容，刷新前请保留原始文件。
 
 ### 导出说明
 
@@ -36,7 +45,7 @@ npm run preview
 
 ### 图片与 Markdown 范围
 
-远程图片仅支持允许跨域访问的 HTTPS 地址，也支持 PNG/JPEG/GIF/WebP 的 base64 内嵌图片。远程图片会向原站发起请求；相对路径图片无法随单个 Markdown 文件读取，会显示占位提示。加载失败的图片同样显示提示。暂不渲染 Mermaid 和 LaTeX，按普通 Markdown 内容呈现。
+远程图片仅支持允许跨域访问的 HTTPS 地址，也支持 PNG/JPEG/GIF/WebP 的 base64 内嵌图片。远程图片会向原站发起请求；相对路径图片无法随单个 Markdown 文件读取，会显示占位提示。加载失败的图片同样显示提示。暂不渲染 LaTeX，按普通 Markdown 内容呈现。
 
 ## 验证
 
@@ -49,6 +58,6 @@ npm test
 
 ## 技术栈
 
-Vite、Marked、DOMPurify、highlight.js、github-markdown-css、html2pdf.js。构建后仅包含 HTML / CSS / JavaScript 静态资源。
+Vite、Marked、DOMPurify、highlight.js、Mermaid、github-markdown-css、html2pdf.js。构建后仅包含 HTML / CSS / JavaScript 静态资源。
 
 MIT License。

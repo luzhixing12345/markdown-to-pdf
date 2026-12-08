@@ -90,6 +90,32 @@ test("downloads a real multipage PDF with the selected filename", async ({
   await download.saveAs("/tmp/markdown-to-pdf-report.pdf");
 });
 
+test("Mermaid diagrams render in preview and are ready before PDF export", async ({ page }) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  await page.locator("#editor").fill(
+    "# 流程图\n\n```mermaid\nflowchart LR\n  A[Markdown] --> B[PDF]\n```",
+  );
+  const downloadEvent = page.waitForEvent("download");
+  await page.locator("#download").click();
+  const download = await downloadEvent;
+  const data = await fs.readFile(await download.path());
+  expect(data.subarray(0, 5).toString()).toBe("%PDF-");
+  await expect(page.locator("#status")).toContainText("下载已开始");
+
+  await page.getByRole("tab", { name: "预览", exact: true }).click();
+  const diagram = page.locator("#preview .mermaid-diagram img");
+  await expect(diagram).toBeVisible();
+  await expect.poll(() => diagram.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator("#preview .mermaid-diagram pre")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Markdown", exact: true }).click();
+  await page.locator("#editor").fill("```mermaid\nflowchart LR\n  A -->\n```");
+  await page.getByRole("tab", { name: "预览", exact: true }).click();
+  await expect(page.locator("#preview .mermaid-error")).toBeVisible();
+  await expect(page.locator("#preview .mermaid-diagram pre")).toContainText("A -->");
+});
+
 test("long documents show a size limit instead of a blank canvas PDF", async ({
   page,
 }) => {
