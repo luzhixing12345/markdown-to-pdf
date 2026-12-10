@@ -8,7 +8,7 @@ const example = `# 好的文档，值得好好呈现
 
 把想法写成 Markdown，把阅读体验交给我们。
 
-这是一份示例文档。你可以上传自己的文件，或切换到 **Markdown** 标签，直接开始编辑。
+这是一份示例文档。你可以点击右下角导入自己的文件，或切换到 **Markdown** 标签，直接开始编辑。
 
 ## 专注内容，保持简洁
 
@@ -18,7 +18,7 @@ const example = `# 好的文档，值得好好呈现
 
 ## 从 Markdown 到 PDF
 
-1. **导入文件**：点击上传，或将文件拖到左侧区域。
+1. **导入文件**：点击右下角的导入按钮，或将文件拖到按钮上。
 2. **调整排版**：选择纸张、字号与页边距。
 3. **下载文档**：点击下载 PDF，保存你的作品。
 
@@ -405,10 +405,4 @@ $("download").onclick = async () => {
 setDocument(example, "document.md");
 updateSettings();
 
-switchTab(true);
-$("toggle-controls").onclick = () => {
-  const expanded = document
-    .querySelector(".controls")
-    .classList.toggle("expanded");
-  $("toggle-controls").setAttribute("aria-expanded", String(expanded));
-};
+switchTab(false);

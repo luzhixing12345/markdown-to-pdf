@@ -72,92 +72,35 @@ main {
 }
 
 /* Keep the document scrollers quiet until the pointer reaches them. */
-:is(.controls, #control-content, #editor, #preview-panel, #settings-dialog) {
+:is(#editor, #preview-panel, #settings-dialog) {
   scrollbar-width: thin;
   scrollbar-color: #d4d4d8 transparent;
 }
-:is(.controls, #control-content, #editor, #preview-panel, #settings-dialog):hover {
+:is(#editor, #preview-panel, #settings-dialog):hover {
   scrollbar-color: #a1a1aa transparent;
 }
-:is(.controls, #control-content, #editor, #preview-panel, #settings-dialog)::-webkit-scrollbar {
+:is(#editor, #preview-panel, #settings-dialog)::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-:is(.controls, #control-content, #editor, #preview-panel, #settings-dialog)::-webkit-scrollbar-track {
+:is(#editor, #preview-panel, #settings-dialog)::-webkit-scrollbar-track {
   background: transparent;
 }
-:is(.controls, #control-content, #editor, #preview-panel, #settings-dialog)::-webkit-scrollbar-thumb {
+:is(#editor, #preview-panel, #settings-dialog)::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
   background: #d4d4d8;
   background-clip: padding-box;
 }
-:is(.controls, #control-content, #editor, #preview-panel, #settings-dialog):hover::-webkit-scrollbar-thumb,
-:is(.controls, #control-content, #editor, #preview-panel, #settings-dialog)::-webkit-scrollbar-thumb:hover {
+:is(#editor, #preview-panel, #settings-dialog):hover::-webkit-scrollbar-thumb,
+:is(#editor, #preview-panel, #settings-dialog)::-webkit-scrollbar-thumb:hover {
   background: #a1a1aa;
   background-clip: padding-box;
 }
 .workspace {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 24px;
+  display: flex;
   flex: 1;
   min-height: 0;
-  align-items: stretch;
-}
-.controls {
-  min-height: 0;
-  overflow: auto;
-}
-#toggle-controls {
-  display: none;
-}
-#control-content {
-  display: grid;
-  gap: 14px;
-}
-
-.card {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 18px;
-}
-.card h2 {
-  font-size: 15px;
-  margin: 0 0 14px;
-  font-weight: 600;
-}
-.drop-zone {
-  width: 100%;
-  border: 1px dashed #d4d4d8;
-  background: #ffffff;
-  border-radius: 7px;
-  min-height: 160px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: #71717a;
-  padding: 16px 8px;
-}
-.drop-zone svg {
-  color: var(--primary);
-}
-.drop-zone strong {
-  font-size: 14px;
-  font-weight: 500;
-  color: #27272a;
-}
-.drop-zone > span {
-  font-size: 12px;
-  color: #71717a;
-}
-.drop-zone:hover,
-.drop-zone.dragging {
-  background: #f4f4f5;
-  border-color: var(--primary);
 }
 .settings label {
   display: block;
@@ -188,21 +131,21 @@ main {
 }
 .primary-button,
 .secondary-button {
-  width: 100%;
   height: 42px;
   border-radius: 6px;
   font-size: 14px;
   font-weight: 600;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  white-space: nowrap;
 }
 .primary-button {
-  margin-top: 0;
   border: 1px solid #18181b;
   background: var(--primary);
   color: white;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
   box-shadow: 0 1px 2px #18181b1a;
 }
 .primary-button:hover {
@@ -212,15 +155,32 @@ main {
   background: #ffffff;
   border: 1px solid var(--border);
   color: #27272a;
-  margin-top: 10px;
 }
 .secondary-button:hover {
   background: #f4f4f5;
 }
+#drop-zone.dragging {
+  background: #f4f4f5;
+  border-color: var(--primary);
+}
+.bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 62px;
+}
+.controls {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
 .document-panel {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-height: 0;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
@@ -228,6 +188,7 @@ main {
   box-shadow: 0 3px 12px #18181b05;
 }
 .document-toolbar {
+  position: relative;
   flex-shrink: 0;
   height: 60px;
   padding: 0 20px;
@@ -239,6 +200,9 @@ main {
   gap: 12px;
 }
 .tabs {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   display: inline-flex;
   height: 36px;
   gap: 4px;
@@ -262,6 +226,9 @@ main {
   background: #ffffff;
   color: #18181b;
   box-shadow: 0 1px 3px #00000014;
+}
+.document-toolbar > .icon-button {
+  margin-left: auto;
 }
 #preview-panel {
   padding: 24px;
@@ -379,10 +346,9 @@ main {
   tab-size: 2;
 }
 .status {
-  flex-shrink: 0;
   font-size: 14px;
   color: #18181b;
-  margin: 10px 0 0;
+  margin: 0;
   line-height: 1.6;
 }
 .status.error {
@@ -422,10 +388,6 @@ main {
   break-after: avoid;
 }
 @media (max-width: 1000px) {
-  .workspace {
-    grid-template-columns: 260px minmax(0, 1fr);
-    gap: 16px;
-  }
   .paper {
     padding: 28px;
   }
@@ -437,36 +399,17 @@ main {
   main {
     padding: 12px;
   }
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 12px;
+  .bottom-bar {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 8px;
   }
   .controls {
-    overflow: visible;
-    position: relative;
+    gap: 8px;
   }
-  #toggle-controls {
-    display: block;
-    margin: 0;
-  }
-  #control-content {
-    display: none;
-    position: absolute;
-    top: 48px;
-    left: 0;
-    right: 0;
-    max-height: calc(100dvh - 100px);
-    overflow: auto;
-    z-index: 2;
-    background: #fafafa;
-    padding: 8px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: 0 6px 20px #18181b20;
-  }
-  .controls.expanded #control-content {
-    display: grid;
+  .controls button {
+    padding: 0 12px;
   }
   .paper {
     min-height: 500px;
@@ -529,6 +472,7 @@ main {
   gap: 12px;
 }
 .settings-actions button {
+  flex: 1;
   margin: 0;
 }
 .preference-note {

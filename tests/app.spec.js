@@ -93,6 +93,7 @@ test("downloads a real multipage PDF with the selected filename", async ({
 test("Mermaid diagrams render in preview and are ready before PDF export", async ({ page }) => {
   test.setTimeout(60000);
   await page.goto("/");
+  await page.getByRole("tab", { name: "Markdown", exact: true }).click();
   await page.locator("#editor").fill(
     "# 流程图\n\n```mermaid\nflowchart LR\n  A[Markdown] --> B[PDF]\n```",
   );
@@ -138,7 +139,7 @@ test("mobile layout fits the viewport and controls remain usable", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.locator("#source-panel")).toBeVisible();
+  await expect(page.locator("#preview-panel")).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollHeight),
   ).toBeLessThanOrEqual(844);
