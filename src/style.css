@@ -382,6 +382,11 @@ main {
 .export-document pre {
   break-inside: avoid;
 }
+.export-document .export-code-line {
+  display: block;
+  min-height: 1.65em;
+  white-space: pre-wrap;
+}
 .export-document h1,
 .export-document h2,
 .export-document h3 {

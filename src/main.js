@@ -53,7 +53,7 @@ const preview = $("preview");
 let rendering;
 let fileSequence = 0;
 let busy = false;
-let documentName = "document";
+let documentName = null;
 let renderVersion = 0;
 let diagramId = 0;
 let diagramQueue = Promise.resolve();
@@ -168,7 +168,7 @@ function render() {
 
 function setDocument(text, name) {
   editor.value = text;
-  documentName = name.replace(/\.(md|markdown|mdown)$/i, "");
+  documentName = name?.replace(/\.(md|markdown|mdown)$/i, "") || null;
   render();
   status();
 }
@@ -295,8 +295,10 @@ $("save-preferences").onclick = () => {
   }
 };
 function filename() {
+  const name =
+    documentName || preview.querySelector("h1")?.textContent || "document";
   return (
-    (documentName
+    (name
       .trim()
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
       .replace(/\.pdf$/i, "")
@@ -338,6 +340,132 @@ function lock(value) {
     : "下载 PDF";
 }
 
+function keepCodeLinesTogether(code) {
+  const source = [...code.childNodes];
+  const lines = [];
+  let line;
+  let copies;
+  function newLine() {
+    line = document.createElement("span");
+    line.className = "export-code-line";
+    lines.push(line);
+    copies = new Map();
+  }
+  newLine();
+  function appendText(value, ancestors) {
+    const fragments = value.split("\n");
+    for (const [index, fragment] of fragments.entries()) {
+      if (index) newLine();
+      if (!fragment) continue;
+      let parent = line;
+      for (const ancestor of ancestors) {
+        if (!copies.has(ancestor)) {
+          const copy = ancestor.cloneNode(false);
+          parent.append(copy);
+          copies.set(ancestor, copy);
+        }
+        parent = copies.get(ancestor);
+      }
+      parent.append(document.createTextNode(fragment));
+    }
+  }
+  function visit(node, ancestors = []) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      appendText(node.textContent, ancestors);
+    } else {
+      for (const child of node.childNodes) visit(child, [...ancestors, node]);
+    }
+  }
+  for (const node of source) visit(node);
+  if (code.textContent.endsWith("\n")) lines.pop();
+  code.replaceChildren(...lines);
+}
+
+// Build one DOM fragment per PDF page so each canvas is small and content
+// boundaries are chosen before rasterization.
+function splitForExport(content, host, maxHeight) {
+  const nodes = [...content.childNodes];
+  content.remove();
+  const parts = [];
+  let part;
+  let containers;
+  let count;
+
+  function nextPart() {
+    part = content.cloneNode(false);
+    host.append(part);
+    parts.push(part);
+    containers = new Map();
+    count = 0;
+  }
+
+  function parentFor(ancestors) {
+    let parent = part;
+    for (const source of ancestors) {
+      if (!containers.has(source)) {
+        const copy = source.cloneNode(false);
+        parent.append(copy);
+        containers.set(source, copy);
+      }
+      parent = containers.get(source);
+    }
+    return parent;
+  }
+
+  function fitsOnEmptyPage(node, ancestors) {
+    const measure = content.cloneNode(false);
+    host.append(measure);
+    let parent = measure;
+    for (const source of ancestors) {
+      const copy = source.cloneNode(false);
+      parent.append(copy);
+      parent = copy;
+    }
+    parent.append(node.cloneNode(true));
+    const fits = measure.scrollHeight <= maxHeight;
+    measure.remove();
+    return fits;
+  }
+
+  function add(node, ancestors = []) {
+    const parent = parentFor(ancestors);
+    const copy = node.cloneNode(true);
+    parent.append(copy);
+    if (part.scrollHeight <= maxHeight) {
+      count++;
+      return;
+    }
+    copy.remove();
+    const remaining = maxHeight - part.scrollHeight;
+    const tableCanContinue = node.nodeType === Node.ELEMENT_NODE &&
+      (node.matches("table") || node.querySelector("table")) &&
+      remaining > maxHeight * 0.35;
+    if (count && ((fitsOnEmptyPage(node, ancestors) && !tableCanContinue) ||
+      remaining < 120)) {
+      nextPart();
+      add(node, ancestors);
+      return;
+    }
+    if (node.childNodes.length) {
+      for (const child of node.childNodes) add(child, [...ancestors, node]);
+      return;
+    }
+    if (node.nodeType === Node.TEXT_NODE && node.textContent.length > 1) {
+      const midpoint = Math.ceil(node.textContent.length / 2);
+      add(document.createTextNode(node.textContent.slice(0, midpoint)), ancestors);
+      add(document.createTextNode(node.textContent.slice(midpoint)), ancestors);
+      return;
+    }
+    throw new Error("单个内容块过大，无法生成 PDF。");
+  }
+
+  nextPart();
+  for (const node of nodes) {
+    if (node.nodeType !== Node.TEXT_NODE || node.textContent.trim()) add(node);
+  }
+  return parts;
+}
+
 $("download").onclick = async () => {
   if (busy || !editor.value.trim()) return;
   clearTimeout(rendering);
@@ -366,31 +494,48 @@ $("download").onclick = async () => {
     });
     host.append(content);
     document.body.append(host);
-    // Keep well below browser canvas limits, including pagination padding.
-    if (content.scrollHeight > 12000)
-      throw new Error("文档较长，请拆分为较短的文档后再下载。");
-    const { default: html2pdf } = await import("html2pdf.js");
-    await html2pdf()
-      .set({
-        margin,
-        filename: filename(),
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: "#ffffff",
-          logging: false,
-          scrollY: 0,
-        },
-        jsPDF: { unit: "mm", format: paper, orientation: "portrait" },
-        pagebreak: { mode: ["css", "legacy"], avoid: ["tr", "img", "p", "li"] },
-      })
-      .from(content)
-      .save();
+    const [{ default: html2pdf }, { jsPDF }] = await Promise.all([
+      import("html2pdf.js"),
+      import("jspdf"),
+    ]);
+    const innerWidth = width - margin * 2;
+    const paperHeight = paper === "a4" ? 297 : 279.4;
+    const pxPerMm = content.getBoundingClientRect().width / innerWidth;
+    const pageHeightPx = Math.floor((paperHeight - margin * 2) * pxPerMm) - 8;
+    content.querySelectorAll("pre > code").forEach((code) => {
+      if (code.parentElement.scrollHeight > pageHeightPx)
+        keepCodeLinesTogether(code);
+    });
+    const parts = splitForExport(content, host, pageHeightPx);
+    const options = {
+      margin,
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        logging: false,
+        scrollY: 0,
+      },
+      jsPDF: { unit: "mm", format: paper, orientation: "portrait" },
+      pagebreak: { mode: [] },
+    };
+    const pdf = new jsPDF(options.jsPDF);
+    for (const [index, part] of parts.entries()) {
+      status(`正在生成 PDF（${index + 1}/${parts.length}）…`);
+      const canvas = await html2pdf().set(options).from(part).toCanvas().get("canvas");
+      if (index) pdf.addPage();
+      const imageHeight = canvas.height * innerWidth / canvas.width;
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", margin, margin,
+        innerWidth, imageHeight);
+      canvas.width = 0;
+      canvas.height = 0;
+      part.remove();
+    }
+    pdf.save(filename());
     status("PDF 已生成，下载已开始。");
   } catch (error) {
     status(
-      error.message?.startsWith("文档较长")
+      error.message?.startsWith("单个内容块过大")
         ? error.message
         : "PDF 生成失败，请重试。",
       true,
@@ -402,7 +547,7 @@ $("download").onclick = async () => {
   }
 };
 
-setDocument(example, "document.md");
+setDocument(example);
 updateSettings();
 
 switchTab(false);

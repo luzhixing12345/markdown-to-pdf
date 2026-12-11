@@ -52,6 +52,21 @@ test("upload, edit, sanitize, validate and clear", async ({ page }) => {
   await expect(page.locator("#download")).toBeDisabled();
 });
 
+test("default document uses its first level-one heading as the PDF filename", async ({ page }) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Markdown", exact: true }).click();
+  await page.locator("#editor").fill("# 第一份 **报告**\n\n正文\n\n# 第二份报告");
+  let downloadEvent = page.waitForEvent("download");
+  await page.locator("#download").click();
+  expect((await downloadEvent).suggestedFilename()).toBe("第一份 报告.pdf");
+
+  await page.locator("#editor").fill("## 只有二级标题\n\n正文");
+  downloadEvent = page.waitForEvent("download");
+  await page.locator("#download").click();
+  expect((await downloadEvent).suggestedFilename()).toBe("document.pdf");
+});
+
 test("downloads a real multipage PDF with the selected filename", async ({
   page,
 }) => {
@@ -117,9 +132,10 @@ test("Mermaid diagrams render in preview and are ready before PDF export", async
   await expect(page.locator("#preview .mermaid-diagram pre")).toContainText("A -->");
 });
 
-test("long documents show a size limit instead of a blank canvas PDF", async ({
+test("long documents download as one multipage PDF", async ({
   page,
 }) => {
+  test.setTimeout(120000);
   await page.goto("/");
   await page.locator("#file-input").setInputFiles({
     name: "long.md",
@@ -129,9 +145,37 @@ test("long documents show a size limit instead of a blank canvas PDF", async ({
     ),
   });
   await expect(page.locator("#preview h1")).toHaveText("长文档");
+  const downloadEvent = page.waitForEvent("download");
   await page.locator("#download").click();
-  await expect(page.locator("#status")).toContainText("文档较长");
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("long.pdf");
+  const data = await fs.readFile(await download.path());
+  expect(data.subarray(0, 5).toString()).toBe("%PDF-");
+  expect((data.toString("latin1").match(/\/Type \/Page\b/g) || []).length).toBeGreaterThan(10);
+  await expect(page.locator("#status")).toContainText("下载已开始");
   await expect(page.locator("#download")).toBeEnabled();
+});
+
+test("a long code block is split into the same PDF", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto("/");
+  const code = Array.from(
+    { length: 650 },
+    (_, i) => `print("line ${String(i).padStart(3, "0")}")`,
+  ).join("\n");
+  await page.locator("#file-input").setInputFiles({
+    name: "script.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(`# Script\n\n\`\`\`python\n${code}\n\`\`\``),
+  });
+  const downloadEvent = page.waitForEvent("download");
+  await page.locator("#download").click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("script.pdf");
+  const data = await fs.readFile(await download.path());
+  expect(data.subarray(0, 5).toString()).toBe("%PDF-");
+  expect((data.toString("latin1").match(/\/Type \/Page\b/g) || []).length).toBeGreaterThan(5);
+  await expect(page.locator("#status")).toContainText("下载已开始");
 });
 
 test("mobile layout fits the viewport and controls remain usable", async ({
